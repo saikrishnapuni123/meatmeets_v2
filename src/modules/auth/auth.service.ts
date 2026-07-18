@@ -4,7 +4,6 @@ import { env } from '../../config/env';
 import { User } from '../../models/User.model';
 import { OTP } from '../../models/OTP.model';
 import { RefreshToken } from '../../models/RefreshToken.model';
-import { generateOTP } from '../../shared/utils/generateOTP';
 
 async function tokens(user: any) {
   const accessToken = jwt.sign({ id: user._id.toString(), role: 'user' }, env.JWT_ACCESS_SECRET, {
@@ -22,13 +21,57 @@ async function tokens(user: any) {
 }
 export const authService = {
   async sendOtp(phone: string) {
-    const otp = process.env.NODE_ENV === 'production' ? generateOTP() : '123456';
-    await OTP.create({ phone, otp, expiresAt: new Date(Date.now() + 5 * 60 * 1000) });
-    return { expiresIn: 300, testOtp: process.env.NODE_ENV === 'production' ? undefined : otp };
+    if (process.env.NODE_ENV !== 'production' && !env.TWO_FACTOR_API_KEY) {
+      const sessionId = `mock-session-${Math.random().toString(36).substring(2, 11)}`;
+      await OTP.create({ phone, sessionId, expiresAt: new Date(Date.now() + 5 * 60 * 1000) });
+      return { expiresIn: 300, testOtp: '123456' };
+    }
+
+    if (!env.TWO_FACTOR_API_KEY) {
+      throw new Error('TWO_FACTOR_API_KEY is not configured');
+    }
+
+    const templatePart = env.TWO_FACTOR_TEMPLATE ? `/${env.TWO_FACTOR_TEMPLATE}` : '';
+    const cleanedPhone = phone.replace(/\D/g, '');
+    const url = `https://2factor.in/API/V1/${env.TWO_FACTOR_API_KEY}/SMS/${cleanedPhone}/AUTOGEN${templatePart}`;
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Failed to send OTP via 2Factor API: Status ${res.status}`);
+    }
+
+    const data: any = await res.json();
+    if (data.Status !== 'Success') {
+      throw new Error(`2Factor API Error: ${data.Details || 'Unknown error'}`);
+    }
+
+    const sessionId = data.Details;
+    await OTP.create({ phone, sessionId, expiresAt: new Date(Date.now() + 5 * 60 * 1000) });
+    return { expiresIn: 300 };
   },
   async verifyOtp(phone: string, otp: string) {
-    const rec = await OTP.findOne({ phone, otp, isUsed: false, expiresAt: { $gt: new Date() } });
+    const rec = await OTP.findOne({ phone, isUsed: false, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
     if (!rec) throw new Error('Invalid or expired OTP');
+
+    if (rec.sessionId.startsWith('mock-')) {
+      console.log(`Accepted mock OTP: ${otp} for phone: ${phone}`);
+    } else {
+      if (!env.TWO_FACTOR_API_KEY) {
+        throw new Error('TWO_FACTOR_API_KEY is not configured');
+      }
+
+      const url = `https://2factor.in/API/V1/${env.TWO_FACTOR_API_KEY}/SMS/VERIFY/${rec.sessionId}/${otp}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`Failed to verify OTP via 2Factor API: Status ${res.status}`);
+      }
+
+      const data: any = await res.json();
+      if (data.Status !== 'Success' || data.Details !== 'OTP Matched') {
+        throw new Error(data.Details || 'Invalid or expired OTP');
+      }
+    }
+
     rec.isUsed = true;
     await rec.save();
     let user = await User.findOne({ phone });

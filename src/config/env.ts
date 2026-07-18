@@ -19,5 +19,7 @@ const schema = z.object({
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
+  TWO_FACTOR_API_KEY: z.string().optional(),
+  TWO_FACTOR_TEMPLATE: z.string().optional(),
 });
 export const env = schema.parse(process.env);
