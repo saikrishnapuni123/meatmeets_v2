@@ -5,7 +5,7 @@ export const authController = {
     try {
       res.json({
         success: true,
-        data: await authService.sendOtp(req.body.phone),
+        data: await authService.sendOtp(req.body.phone, req.body.type),
         message: 'OTP sent successfully',
       });
     } catch (e) {

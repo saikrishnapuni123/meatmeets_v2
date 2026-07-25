@@ -20,7 +20,19 @@ async function tokens(user: any) {
   return { accessToken, refreshToken };
 }
 export const authService = {
-  async sendOtp(phone: string) {
+  async sendOtp(phone: string, type?: 'login' | 'signup') {
+    if (type === 'login') {
+      const user = await User.findOne({ phone });
+      if (!user) {
+        throw new Error('User does not exist. Please sign up first.');
+      }
+    } else if (type === 'signup') {
+      const user = await User.findOne({ phone });
+      if (user) {
+        throw new Error('Phone number already registered. Please log in.');
+      }
+    }
+
     if (process.env.NODE_ENV !== 'production' && !env.TWO_FACTOR_API_KEY) {
       const sessionId = `mock-session-${Math.random().toString(36).substring(2, 11)}`;
       await OTP.create({ phone, sessionId, expiresAt: new Date(Date.now() + 5 * 60 * 1000) });
