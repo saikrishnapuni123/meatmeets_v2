@@ -16,6 +16,10 @@ Orders use transactions, so MongoDB must be Atlas or a replica set. Give MeatMee
 
 `npm run orders` lists open orders. `npm run orders -- <order number>` moves one to its next status. Both use the database in `MONGO_URI`.
 
+`npm run admin -- <email>` creates an admin login, or changes its password. It asks for the password.
+
+`npm run seed` adds the starting products and coupon. Don't run it on a live shop: it resets their prices and stock.
+
 ## Deploy
 
 Use the `Dockerfile`, and set these on the host:

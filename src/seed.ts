@@ -1,9 +1,7 @@
-import bcrypt from 'bcryptjs';
 import { connectDatabase } from './config/database';
 import { Category } from './models/Category.model';
 import { Product } from './models/Product.model';
 import { Coupon } from './models/Coupon.model';
-import { AdminUser } from './models/AdminUser.model';
 async function seed() {
   await connectDatabase();
   const cat = await Category.findOneAndUpdate(
@@ -90,24 +88,7 @@ async function seed() {
     { code: 'FIRST50', type: 'fixed', value: 5000, minOrderValue: 30000, isActive: true },
     { upsert: true },
   );
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password) {
-    console.log('Seed completed. Set ADMIN_PASSWORD to add the admin login too.');
-    process.exit(0);
-  }
-  const passwordHash = await bcrypt.hash(password, 10);
-  await AdminUser.findOneAndUpdate(
-    { email: 'admin@meatmeets.in' },
-    {
-      email: 'admin@meatmeets.in',
-      passwordHash,
-      name: 'MeatMeets Admin',
-      role: 'super_admin',
-      isActive: true,
-    },
-    { upsert: true },
-  );
-  console.log('Seed completed. Admin: admin@meatmeets.in');
+  console.log('Seed completed');
   process.exit(0);
 }
 seed();

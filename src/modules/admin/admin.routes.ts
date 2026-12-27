@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
+import { loginLimiter } from '../../middleware/rateLimiter';
 import { adminController } from './admin.controller';
 const router = Router();
 const adminOnly = [authenticate, authorize('admin', 'super_admin')] as any;
-router.post('/auth/login', adminController.login);
+router.post('/auth/login', loginLimiter, adminController.login);
 router.get('/dashboard/stats', ...adminOnly, adminController.stats);
 router.get('/orders', ...adminOnly, adminController.orders);
 router.patch('/orders/:id/status', ...adminOnly, adminController.orderStatus);

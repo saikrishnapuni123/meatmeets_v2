@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
@@ -27,12 +28,13 @@ jest.mock('razorpay', () =>
 );
 jest.mock('../src/middleware/rateLimiter', () => {
   const pass = (_: any, __: any, next: any) => next();
-  return { otpLimiter: pass, apiLimiter: pass };
+  return { otpLimiter: pass, apiLimiter: pass, loginLimiter: pass };
 });
 
 import app from '../src/app';
 import { connectDatabase } from '../src/config/database';
 import { env } from '../src/config/env';
+import { AdminUser } from '../src/models/AdminUser.model';
 import { Address } from '../src/models/Address.model';
 import { Category } from '../src/models/Category.model';
 import { Coupon } from '../src/models/Coupon.model';
@@ -321,4 +323,37 @@ test('addresses: only one default, and an unserved pincode is refused', async ()
 
   await admin.put('/admin/settings', { serviceablePincodes: ['500034'] }).expect(200);
   await api.post('/addresses', base).expect(400);
+});
+
+test('admin: signing in returns a working token and never the password hash', async () => {
+  await AdminUser.create({ email: 'a@b.in', passwordHash: await bcrypt.hash('right', 4) });
+  const login = (password: string) =>
+    request(app).post('/api/admin/auth/login').send({ email: 'a@b.in', password });
+  await login('wrong').expect(401);
+  const { body } = await login('right').expect(200);
+  expect(JSON.stringify(body)).not.toContain('passwordHash');
+  await as(body.data.token).get('/admin/orders').expect(200);
+});
+
+test('admin: open orders come with their next step, and customers are refused', async () => {
+  const { api, place } = await shopper();
+  const { order } = (await place('cod').expect(200)).body.data;
+  const open = '/admin/orders?status=confirmed,packed,out_for_delivery';
+  await api.get(open).expect(403);
+
+  expect((await admin.get(open)).body.data).toMatchObject([{ status: 'confirmed', nextStatus: 'packed' }]);
+  const move = async (status: string) =>
+    (await admin.patch(`/admin/orders/${order._id}/status`, { status }).expect(200)).body.data;
+  expect((await move('packed')).nextStatus).toBe('out_for_delivery');
+  await move('out_for_delivery');
+  expect((await move('delivered')).nextStatus).toBeUndefined();
+  expect((await admin.get(open)).body.data).toEqual([]);
+  expect((await admin.get('/admin/orders?status=delivered&limit=50')).body.data).toHaveLength(1);
+});
+
+test('admin: settings refuse a negative or fractional amount', async () => {
+  await admin.put('/admin/settings', { deliveryFee: -100 }).expect(400);
+  await admin.put('/admin/settings', { deliveryFee: 10.5 }).expect(400);
+  const { body } = await admin.put('/admin/settings', { deliveryFee: 3000 }).expect(200);
+  expect(body.data.deliveryFee).toBe(3000);
 });

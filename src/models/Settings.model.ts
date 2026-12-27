@@ -19,7 +19,11 @@ export const Settings = model('Settings', SettingsSchema);
 
 /** The fixed _id keeps this to one document. It is created with defaults on first use. */
 export const updateSettings = (changes: Record<string, unknown> = {}) =>
-  Settings.findByIdAndUpdate(SETTINGS_ID, changes, { new: true, upsert: true });
+  Settings.findByIdAndUpdate(SETTINGS_ID, changes, {
+    new: true,
+    upsert: true,
+    runValidators: true,
+  });
 export const getSettings = () => updateSettings();
 
 export const isServiceable = (settings: { serviceablePincodes: string[] }, pincode: string) =>

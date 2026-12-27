@@ -11,10 +11,16 @@ import { Coupon } from '../../models/Coupon.model';
 import { Notification } from '../../models/Notification.model';
 import { Banner } from '../../models/Banner.model';
 import { getSettings, updateSettings } from '../../models/Settings.model';
-import { ADMIN_NEXT_STATUS } from '../../shared/constants/orderStatuses';
+import { ADMIN_NEXT_STATUS, OrderStatus } from '../../shared/constants/orderStatuses';
 import { NotFoundError } from '../../shared/errors/NotFoundError';
 import { UnauthorizedError } from '../../shared/errors/UnauthorizedError';
 import { ValidationError } from '../../shared/errors/ValidationError';
+/** An order as the admin app needs it. `nextStatus` is empty when there is no next step. */
+const withNextStatus = (order: any) => ({
+  ...order.toObject(),
+  nextStatus: ADMIN_NEXT_STATUS[order.status as OrderStatus],
+});
+
 export const adminService = {
   async login(email: string, password: string) {
     const admin: any = await AdminUser.findOne({ email: String(email), isActive: true });
@@ -25,7 +31,7 @@ export const adminService = {
     const token = jwt.sign({ id: admin._id.toString(), role: admin.role }, env.JWT_ACCESS_SECRET, {
       expiresIn: '7d',
     });
-    return { token, admin };
+    return { token };
   },
   async stats() {
     const orders = await Order.countDocuments();
@@ -37,11 +43,15 @@ export const adminService = {
     ]);
     return { orders, users, products, revenue: revenue[0]?.revenue || 0 };
   },
-  listOrders: (q: any) => {
+  /** `status` can list several, separated by commas. Without `limit`, returns every match. */
+  async listOrders(q: any) {
     const filter: any = {};
-    if (q.status) filter.status = q.status;
+    if (q.status) filter.status = { $in: String(q.status).split(',') };
     if (q.search) filter.orderNumber = { $regex: q.search, $options: 'i' };
-    return Order.find(filter).sort({ createdAt: -1 });
+    const orders = await Order.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(Number(q.limit) || 0);
+    return orders.map(withNextStatus);
   },
   async updateOrderStatus(id: string, body: any, adminId?: string) {
     const order = await Order.findById(id);
@@ -55,7 +65,7 @@ export const adminService = {
       order.deliveredAt = new Date();
       order.paymentStatus = 'paid';
     }
-    return order.save();
+    return withNextStatus(await order.save());
   },
   products: () => Product.find().sort({ createdAt: -1 }),
   createProduct: (b: any) => Product.create(b),
