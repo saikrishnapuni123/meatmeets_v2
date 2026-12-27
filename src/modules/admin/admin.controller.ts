@@ -65,7 +65,21 @@ export const adminController = {
   },
   inventory: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      res.json({ success: true, data: await adminService.inventory(req.params.id, req.body) });
+      res.json({ success: true, data: await adminService.setStock(req.params.id, req.body) });
+    } catch (e) {
+      next(e);
+    }
+  },
+  settings: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json({ success: true, data: await adminService.settings() });
+    } catch (e) {
+      next(e);
+    }
+  },
+  updateSettings: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json({ success: true, data: await adminService.updateSettings(req.body) });
     } catch (e) {
       next(e);
     }

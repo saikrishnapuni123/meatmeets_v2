@@ -1,25 +1,40 @@
 import { Address } from '../../models/Address.model';
-import { User } from '../../models/User.model';
+import { getSettings, isServiceable } from '../../models/Settings.model';
+import { NotFoundError } from '../../shared/errors/NotFoundError';
+import { ValidationError } from '../../shared/errors/ValidationError';
+
+async function assertServiceable(pincode?: string) {
+  if (pincode && !isServiceable(await getSettings(), pincode))
+    throw new ValidationError(`We don't deliver to ${pincode} yet`);
+}
+const clearDefault = (userId: string) => Address.updateMany({ userId }, { isDefault: false });
+
 export const addressService = {
   list: (userId: string) => Address.find({ userId }),
-  create: async (userId: string, body: any) => {
-    if (body.isDefault) await Address.updateMany({ userId }, { isDefault: false });
-    const a = await Address.create({ ...body, userId });
-    if (a.isDefault) await User.findByIdAndUpdate(userId, { defaultAddressId: a._id });
-    return a;
+  async create(userId: string, body: any) {
+    await assertServiceable(body.pincode);
+    const address = new Address({ ...body, userId });
+    await address.validate();
+    if (address.isDefault) await clearDefault(userId);
+    return address.save();
   },
   get: (userId: string, id: string) => Address.findOne({ _id: id, userId }),
-  update: (userId: string, id: string, body: any) =>
-    Address.findOneAndUpdate({ _id: id, userId }, body, { new: true }),
+  async update(userId: string, id: string, { userId: _, ...body }: any) {
+    await assertServiceable(body.pincode);
+    const address = await Address.findOne({ _id: id, userId });
+    if (!address) throw new NotFoundError('Address not found');
+    address.set(body);
+    await address.validate();
+    if (body.isDefault) await clearDefault(userId);
+    // The clear above may have unset this address, so write the flag explicitly.
+    if (body.isDefault) address.markModified('isDefault');
+    return address.save();
+  },
   remove: (userId: string, id: string) => Address.deleteOne({ _id: id, userId }),
-  setDefault: async (userId: string, id: string) => {
-    await Address.updateMany({ userId }, { isDefault: false });
-    const a = await Address.findOneAndUpdate(
-      { _id: id, userId },
-      { isDefault: true },
-      { new: true },
-    );
-    if (a) await User.findByIdAndUpdate(userId, { defaultAddressId: a._id });
-    return a;
+  async setDefault(userId: string, id: string) {
+    const address = await Address.findOne({ _id: id, userId });
+    if (!address) throw new NotFoundError('Address not found');
+    await clearDefault(userId);
+    return Address.findByIdAndUpdate(id, { isDefault: true }, { new: true });
   },
 };

@@ -13,6 +13,8 @@ router.post('/products', ...adminOnly, adminController.createProduct);
 router.put('/products/:id', ...adminOnly, adminController.updateProduct);
 router.delete('/products/:id', ...adminOnly, adminController.deleteProduct);
 router.patch('/products/:id/inventory', ...adminOnly, adminController.inventory);
+router.get('/settings', ...adminOnly, adminController.settings);
+router.put('/settings', ...adminOnly, adminController.updateSettings);
 router.get('/users', ...adminOnly, adminController.users);
 router.patch('/users/:id/status', ...adminOnly, adminController.userStatus);
 router.post('/notifications/send', ...adminOnly, adminController.sendNotification);

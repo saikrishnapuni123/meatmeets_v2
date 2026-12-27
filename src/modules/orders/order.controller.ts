@@ -23,16 +23,6 @@ export const orderController = {
       next(e);
     }
   },
-  cancel: async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      res.json({
-        success: true,
-        data: await orderService.cancel(req.user!.id, req.params.id, req.body.reason),
-      });
-    } catch (e) {
-      next(e);
-    }
-  },
   reorder: async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.json({ success: true, data: await orderService.reorder(req.user!.id, req.params.id) });

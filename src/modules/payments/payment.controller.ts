@@ -8,13 +8,6 @@ export const paymentController = {
       next(e);
     }
   },
-  refund: async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      res.json({ success: true, data: await paymentService.refund(req.body.orderId) });
-    } catch (e) {
-      next(e);
-    }
-  },
   get: async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.json({ success: true, data: await paymentService.get(req.user!.id, req.params.orderId) });

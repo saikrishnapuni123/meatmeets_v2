@@ -4,7 +4,7 @@ export const addressSchema = z.object({
     .object({
       recipientName: z.string(),
       phone: z.string(),
-      line1: z.string(),
+      addressLine1: z.string(),
       city: z.string(),
       state: z.string(),
       pincode: z.string().length(6),

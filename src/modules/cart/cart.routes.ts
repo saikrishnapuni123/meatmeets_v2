@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { cartController } from './cart.controller';
+import { validateRequest } from '../../middleware/validateRequest';
+import { addCartItemSchema } from './cart.validator';
 const router = Router();
 router.use(authenticate);
 router.get('/', cartController.get);
-router.post('/items', cartController.add);
+router.post('/items', validateRequest(addCartItemSchema), cartController.add);
 router.patch('/items/:sku', cartController.update);
 router.delete('/items/:sku', cartController.remove);
 router.delete('/', cartController.clear);

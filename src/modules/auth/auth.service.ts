@@ -1,9 +1,15 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { firebaseAdmin } from '../../config/firebase';
 import { env } from '../../config/env';
 import { User } from '../../models/User.model';
 import { OTP } from '../../models/OTP.model';
 import { RefreshToken } from '../../models/RefreshToken.model';
+import { AppError } from '../../shared/errors/AppError';
+import { UnauthorizedError } from '../../shared/errors/UnauthorizedError';
+import { ValidationError } from '../../shared/errors/ValidationError';
+import { hashToken } from '../../shared/utils/hashToken';
+
+const MAX_OTP_ATTEMPTS = 5;
 
 async function tokens(user: any) {
   const accessToken = jwt.sign({ id: user._id.toString(), role: 'user' }, env.JWT_ACCESS_SECRET, {
@@ -11,10 +17,11 @@ async function tokens(user: any) {
   });
   const refreshToken = jwt.sign({ id: user._id.toString(), role: 'user' }, env.JWT_REFRESH_SECRET, {
     expiresIn: env.JWT_REFRESH_EXPIRES_IN as any,
+    jwtid: crypto.randomUUID(),
   });
   await RefreshToken.create({
     userId: user._id,
-    token: refreshToken,
+    tokenHash: hashToken(refreshToken),
     expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
   });
   return { accessToken, refreshToken };
@@ -63,7 +70,14 @@ export const authService = {
   },
   async verifyOtp(phone: string, otp: string) {
     const rec = await OTP.findOne({ phone, isUsed: false, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
-    if (!rec) throw new Error('Invalid or expired OTP');
+    // Counting the try in the same step as the check stops parallel guesses.
+    const counted =
+      rec &&
+      (await OTP.updateOne(
+        { _id: rec._id, attempts: { $lt: MAX_OTP_ATTEMPTS } },
+        { $inc: { attempts: 1 } },
+      ));
+    if (!rec || !counted?.modifiedCount) throw new ValidationError('Invalid or expired OTP');
 
     if (rec.sessionId.startsWith('mock-')) {
       console.log(`Accepted mock OTP: ${otp} for phone: ${phone}`);
@@ -88,43 +102,24 @@ export const authService = {
     await rec.save();
     let user = await User.findOne({ phone });
     const isNewUser = !user;
-    if (!user) user = await User.create({ phone, isVerified: true });
-    return { ...(await tokens(user)), user: { ...user.toObject(), isNewUser } };
-  },
-  async googleLogin(input: any) {
-    let email = input.email,
-      name = input.name,
-      avatar = input.avatar,
-      googleId = input.googleId;
-    if (input.idToken && firebaseAdmin.apps.length) {
-      const decoded = await firebaseAdmin.auth().verifyIdToken(input.idToken);
-      email = decoded.email;
-      name = decoded.name;
-      avatar = decoded.picture;
-      googleId = decoded.uid;
-    }
-    if (!email || !googleId) throw new Error('Google email/googleId required');
-    let user = await User.findOne({ $or: [{ email }, { googleId }] });
-    const isNewUser = !user;
-    if (!user) user = await User.create({ email, name, avatar, googleId, isVerified: true });
+    if (!user) user = await User.create({ phone });
+    if (!user.isActive) throw new AppError(403, 'This account is blocked', 'BLOCKED');
     return { ...(await tokens(user)), user: { ...user.toObject(), isNewUser } };
   },
   async refresh(refreshToken: string) {
-    const saved = await RefreshToken.findOne({
-      token: refreshToken,
-      isRevoked: false,
-      expiresAt: { $gt: new Date() },
-    });
-    if (!saved) throw new Error('Invalid refresh token');
-    const accessToken = jwt.sign(
-      { id: saved.userId.toString(), role: 'user' },
-      env.JWT_ACCESS_SECRET,
-      { expiresIn: env.JWT_ACCESS_EXPIRES_IN as any },
+    const saved = await RefreshToken.findOneAndUpdate(
+      { tokenHash: hashToken(refreshToken), revokedAt: null, expiresAt: { $gt: new Date() } },
+      { revokedAt: new Date() },
     );
-    return { accessToken, refreshToken };
+    const user = saved && (await User.findOne({ _id: saved.userId, isActive: true }));
+    if (!user) throw new UnauthorizedError('Invalid refresh token');
+    return tokens(user);
   },
   async logout(refreshToken: string) {
-    await RefreshToken.updateOne({ token: refreshToken }, { isRevoked: true });
+    await RefreshToken.updateOne(
+      { tokenHash: hashToken(refreshToken) },
+      { revokedAt: new Date() },
+    );
     return true;
   },
 };

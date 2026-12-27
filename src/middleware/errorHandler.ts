@@ -5,6 +5,14 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
     return res
       .status(err.statusCode)
       .json({ success: false, error: { code: err.code, message: err.message } });
+  if (err.name === 'ValidationError' || err.name === 'CastError')
+    return res
+      .status(400)
+      .json({ success: false, error: { code: 'VALIDATION_ERROR', message: err.message } });
+  if (err.code === 11000)
+    return res
+      .status(409)
+      .json({ success: false, error: { code: 'DUPLICATE', message: 'Already exists' } });
   console.error(err);
   return res
     .status(500)

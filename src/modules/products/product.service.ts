@@ -1,5 +1,4 @@
 import { Product } from '../../models/Product.model';
-import { Inventory } from '../../models/Inventory.model';
 import { pagination } from '../../shared/utils/pagination';
 export const productService = {
   async list(q: any) {
@@ -26,12 +25,9 @@ export const productService = {
         { tags: { $regex: q, $options: 'i' } },
       ],
     }).limit(Number(limit)),
-  async get(v: string) {
+  get(v: string) {
     const filter: any = { $or: [{ slug: v }] };
     if (v.match(/^[0-9a-fA-F]{24}$/)) filter.$or.push({ _id: v });
-    const product = await Product.findOne(filter).populate('categoryId');
-    if (!product) return null;
-    const inventory = await Inventory.find({ productId: product._id });
-    return { ...product.toObject(), inventory };
+    return Product.findOne(filter).populate('categoryId');
   },
 };

@@ -5,7 +5,11 @@ export const couponController = {
     try {
       res.json({
         success: true,
-        data: await couponService.validate(req.body.code, req.body.cartTotal),
+        data: await couponService.validate(
+          req.user!.id,
+          req.body.code,
+          Number(req.body.cartTotal),
+        ),
       });
     } catch (e) {
       next(e);

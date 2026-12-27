@@ -1,5 +1,5 @@
 export interface CartItemDto {
   productId: string;
-  variantSku: string;
+  sku: string;
   quantity: number;
 }

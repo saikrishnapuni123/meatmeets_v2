@@ -1,23 +1,16 @@
-import { Schema, model, Types } from 'mongoose';
+import { Schema, model } from 'mongoose';
+import { paise } from './fields';
 
 const PaymentSchema = new Schema(
   {
-    orderId: { type: Types.ObjectId, ref: 'Order', index: true },
-    userId: { type: Types.ObjectId, ref: 'User' },
-    razorpayOrderId: { type: String, index: true },
-    razorpayPaymentId: { type: String, index: true },
-    razorpaySignature: String,
-    amount: Number,
+    orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    razorpayOrderId: { type: String, required: true, unique: true },
+    razorpayPaymentId: { type: String, unique: true, sparse: true },
+    amount: { ...paise, required: true },
     currency: { type: String, default: 'INR' },
     method: String,
-    status: {
-      type: String,
-      enum: ['created', 'pending', 'paid', 'failed', 'refunded'],
-      default: 'created',
-    },
-    refundId: String,
-    refundAmount: Number,
-    metadata: Object,
+    status: { type: String, enum: ['created', 'paid'], default: 'created' },
   },
   { timestamps: true },
 );

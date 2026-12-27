@@ -19,13 +19,6 @@ export const authController = {
       next(e);
     }
   },
-  google: async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      res.json({ success: true, data: await authService.googleLogin(req.body) });
-    } catch (e) {
-      next(e);
-    }
-  },
   refresh: async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.json({ success: true, data: await authService.refresh(req.body.refreshToken) });

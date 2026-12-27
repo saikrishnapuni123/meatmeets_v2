@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
+import { validateRequest } from '../../middleware/validateRequest';
 import { orderController } from './order.controller';
+import { createOrderSchema } from './order.validator';
 const router = Router();
 router.use(authenticate);
-router.post('/', orderController.create);
+router.post('/', validateRequest(createOrderSchema), orderController.create);
 router.get('/', orderController.list);
 router.get('/:id', orderController.get);
-router.post('/:id/cancel', orderController.cancel);
 router.post('/:id/reorder', orderController.reorder);
 export default router;

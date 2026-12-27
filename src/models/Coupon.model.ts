@@ -1,21 +1,21 @@
-import { Schema, model, Types } from 'mongoose';
+import { Schema, model } from 'mongoose';
+import { paise } from './fields';
 
 const CouponSchema = new Schema(
   {
-    code: { type: String, unique: true, uppercase: true, index: true },
+    code: { type: String, required: true, unique: true, uppercase: true },
     description: String,
-    type: { type: String, enum: ['percentage', 'fixed'] },
-    value: Number,
-    minOrderValue: Number,
-    maxDiscount: Number,
+    type: { type: String, enum: ['percentage', 'fixed'], required: true },
+    value: { type: Number, required: true, min: 1 },
+    minOrderValue: { ...paise, default: 0 },
+    maxDiscount: paise,
     usageLimit: Number,
     usedCount: { type: Number, default: 0 },
     perUserLimit: { type: Number, default: 1 },
-    applicableProductIds: [{ type: Types.ObjectId, ref: 'Product' }],
-    applicableCategoryIds: [{ type: Types.ObjectId, ref: 'Category' }],
-    isActive: { type: Boolean, default: true },
+    firstOrderOnly: { type: Boolean, default: false },
     startsAt: Date,
     expiresAt: Date,
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

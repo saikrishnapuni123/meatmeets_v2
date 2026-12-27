@@ -1,16 +1,13 @@
-import { Schema, model, Types } from 'mongoose';
+import { Schema, model } from 'mongoose';
 
 const UserSchema = new Schema(
   {
-    phone: { type: String, unique: true, sparse: true, index: true },
-    email: { type: String, unique: true, sparse: true },
+    phone: { type: String, required: true, unique: true },
     name: { type: String, maxlength: 100 },
+    email: String,
     avatar: String,
-    googleId: { type: String, unique: true, sparse: true },
-    isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
-    defaultAddressId: { type: Types.ObjectId, ref: 'Address' },
-    fcmToken: String,
+    fcmTokens: [String],
   },
   { timestamps: true },
 );

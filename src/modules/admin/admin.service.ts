@@ -1,15 +1,19 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../../config/env';
 import { AdminUser } from '../../models/AdminUser.model';
 import { User } from '../../models/User.model';
 import { Product } from '../../models/Product.model';
 import { Category } from '../../models/Category.model';
-import { Inventory } from '../../models/Inventory.model';
 import { Order } from '../../models/Order.model';
 import { Coupon } from '../../models/Coupon.model';
 import { Notification } from '../../models/Notification.model';
-import { AppBanner } from '../../models/AppBanner.model';
+import { Banner } from '../../models/Banner.model';
+import { getSettings, updateSettings } from '../../models/Settings.model';
+import { ADMIN_NEXT_STATUS } from '../../shared/constants/orderStatuses';
+import { NotFoundError } from '../../shared/errors/NotFoundError';
+import { ValidationError } from '../../shared/errors/ValidationError';
 export const adminService = {
   async login(email: string, password: string) {
     const admin: any = await AdminUser.findOne({ email, isActive: true });
@@ -28,8 +32,8 @@ export const adminService = {
     const users = await User.countDocuments();
     const products = await Product.countDocuments();
     const revenue = await Order.aggregate([
-      { $match: { status: { $ne: 'cancelled' } } },
-      { $group: { _id: null, revenue: { $sum: '$totalAmount' } } },
+      { $match: { status: { $ne: 'pending' } } },
+      { $group: { _id: null, revenue: { $sum: '$total' } } },
     ]);
     return { orders, users, products, revenue: revenue[0]?.revenue || 0 };
   },
@@ -40,28 +44,48 @@ export const adminService = {
     return Order.find(filter).sort({ createdAt: -1 });
   },
   async updateOrderStatus(id: string, body: any, adminId: string) {
-    const order: any = await Order.findById(id);
-    if (!order) throw new Error('Order not found');
-    order.status = body.status;
-    order.statusHistory.push({
-      status: body.status,
-      note: body.note,
-      timestamp: new Date(),
-      updatedBy: adminId,
-    });
-    await order.save();
-    return order;
+    const order = await Order.findById(id);
+    if (!order) throw new NotFoundError('Order not found');
+    const next = ADMIN_NEXT_STATUS[order.status];
+    if (!next || body.status !== next)
+      throw new ValidationError(`An order can't move from ${order.status} to ${body.status}`);
+    order.status = next;
+    order.statusHistory.push({ status: next, note: body.note, by: adminId });
+    if (next === 'delivered') {
+      order.deliveredAt = new Date();
+      order.paymentStatus = 'paid';
+    }
+    return order.save();
   },
   products: () => Product.find().sort({ createdAt: -1 }),
   createProduct: (b: any) => Product.create(b),
-  updateProduct: (id: string, b: any) => Product.findByIdAndUpdate(id, b, { new: true }),
+  /** Keeps the current stock of existing sizes. Use `setStock` to change it. */
+  updateProduct: (id: string, { variants, ...b }: any) =>
+    mongoose.connection.transaction(async (session) => {
+      const product = await Product.findById(id).session(session);
+      if (!product) throw new NotFoundError('Product not found');
+      product.set(b);
+      if (variants) {
+        const stock = new Map(product.variants.map((v) => [v.sku, v.stockQty]));
+        product.set(
+          'variants',
+          variants.map((v: any) => ({ ...v, stockQty: stock.get(v.sku) ?? v.stockQty })),
+        );
+      }
+      return product.save({ session });
+    }),
   deleteProduct: (id: string) => Product.findByIdAndUpdate(id, { isActive: false }, { new: true }),
-  inventory: (id: string, b: any) =>
-    Inventory.findOneAndUpdate(
-      { productId: id, sku: b.sku },
-      { availableQty: b.availableQty, updatedAt: new Date() },
-      { new: true, upsert: true },
-    ),
+  async setStock(id: string, { sku, stockQty }: any) {
+    if (!Number.isInteger(stockQty) || stockQty < 0)
+      throw new ValidationError('stockQty must be a whole number, 0 or more');
+    const product = await Product.findOneAndUpdate(
+      { _id: id, 'variants.sku': String(sku) },
+      { 'variants.$.stockQty': stockQty },
+      { new: true },
+    );
+    if (!product) throw new NotFoundError('Product or sku not found');
+    return product;
+  },
   users: () => User.find().sort({ createdAt: -1 }),
   userStatus: (id: string, b: any) =>
     User.findByIdAndUpdate(id, { isActive: b.isActive }, { new: true }),
@@ -75,7 +99,8 @@ export const adminService = {
       ids.map((userId: any) => ({
         userId,
         title: b.title,
-        body: b.body,
+        message: b.message,
+        orderId: b.orderId,
         type: b.type || 'promo',
         imageUrl: b.imageUrl,
       })),
@@ -85,10 +110,12 @@ export const adminService = {
   coupons: () => Coupon.find().sort({ createdAt: -1 }),
   createCoupon: (b: any) => Coupon.create(b),
   updateCoupon: (id: string, b: any) => Coupon.findByIdAndUpdate(id, b, { new: true }),
-  banners: () => AppBanner.find().sort({ sortOrder: 1 }),
-  createBanner: (b: any) => AppBanner.create(b),
-  updateBanner: (id: string, b: any) => AppBanner.findByIdAndUpdate(id, b, { new: true }),
-  deleteBanner: (id: string) => AppBanner.findByIdAndDelete(id),
+  banners: () => Banner.find().sort({ sortOrder: 1 }),
+  createBanner: (b: any) => Banner.create(b),
+  updateBanner: (id: string, b: any) => Banner.findByIdAndUpdate(id, b, { new: true }),
+  deleteBanner: (id: string) => Banner.findByIdAndDelete(id),
+  settings: getSettings,
+  updateSettings,
   categories: () => Category.find().sort({ sortOrder: 1 }),
   createCategory: (b: any) => Category.create(b),
   updateCategory: (id: string, b: any) => Category.findByIdAndUpdate(id, b, { new: true }),

@@ -1,12 +1,11 @@
-import { Schema, model, Types } from 'mongoose';
+import { Schema, model } from 'mongoose';
 
 const AdminUserSchema = new Schema(
   {
     email: { type: String, unique: true, required: true },
-    passwordHash: String,
+    passwordHash: { type: String, required: true },
     name: String,
     role: { type: String, enum: ['super_admin', 'admin'], default: 'admin' },
-    permissions: [String],
     isActive: { type: Boolean, default: true },
     lastLoginAt: Date,
   },
