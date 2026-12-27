@@ -1,0 +1,22 @@
+# Render reads this file to create the server. Settings: README, "Deploy".
+services:
+  - type: web
+    name: meatmeets-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: TRUST_PROXY
+        value: 1
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Render asks for these when the server is created.
+      - key: MONGO_URI
+        sync: false
+      - key: TEST_PHONES
+        sync: false
+      - key: TEST_OTP
+        sync: false

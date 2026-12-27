@@ -13,13 +13,13 @@ import { Banner } from '../../models/Banner.model';
 import { getSettings, updateSettings } from '../../models/Settings.model';
 import { ADMIN_NEXT_STATUS } from '../../shared/constants/orderStatuses';
 import { NotFoundError } from '../../shared/errors/NotFoundError';
+import { UnauthorizedError } from '../../shared/errors/UnauthorizedError';
 import { ValidationError } from '../../shared/errors/ValidationError';
 export const adminService = {
   async login(email: string, password: string) {
-    const admin: any = await AdminUser.findOne({ email, isActive: true });
-    if (!admin) throw new Error('Admin not found');
-    const ok = await bcrypt.compare(password, admin.passwordHash || '');
-    if (!ok) throw new Error('Invalid password');
+    const admin: any = await AdminUser.findOne({ email: String(email), isActive: true });
+    const ok = admin && (await bcrypt.compare(String(password), admin.passwordHash));
+    if (!ok) throw new UnauthorizedError('Wrong email or password');
     admin.lastLoginAt = new Date();
     await admin.save();
     const token = jwt.sign({ id: admin._id.toString(), role: admin.role }, env.JWT_ACCESS_SECRET, {
@@ -43,7 +43,7 @@ export const adminService = {
     if (q.search) filter.orderNumber = { $regex: q.search, $options: 'i' };
     return Order.find(filter).sort({ createdAt: -1 });
   },
-  async updateOrderStatus(id: string, body: any, adminId: string) {
+  async updateOrderStatus(id: string, body: any, adminId?: string) {
     const order = await Order.findById(id);
     if (!order) throw new NotFoundError('Order not found');
     const next = ADMIN_NEXT_STATUS[order.status];

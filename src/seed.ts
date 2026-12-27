@@ -90,7 +90,12 @@ async function seed() {
     { code: 'FIRST50', type: 'fixed', value: 5000, minOrderValue: 30000, isActive: true },
     { upsert: true },
   );
-  const passwordHash = await bcrypt.hash('admin123', 10);
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) {
+    console.log('Seed completed. Set ADMIN_PASSWORD to add the admin login too.');
+    process.exit(0);
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
   await AdminUser.findOneAndUpdate(
     { email: 'admin@meatmeets.in' },
     {
@@ -102,7 +107,7 @@ async function seed() {
     },
     { upsert: true },
   );
-  console.log('Seed completed. Admin: admin@meatmeets.in / admin123');
+  console.log('Seed completed. Admin: admin@meatmeets.in');
   process.exit(0);
 }
 seed();

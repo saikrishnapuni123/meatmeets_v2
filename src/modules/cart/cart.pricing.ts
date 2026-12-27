@@ -22,7 +22,15 @@ export async function priceCart(userId: string, cart: CartContents) {
     const product = productsById.get(String(productId));
     const variant = product?.variants.find((v) => v.sku === sku);
     if (!product || !variant?.isAvailable || variant.stockQty < quantity) {
-      unavailable.push({ productId, sku, quantity, name: product?.name, stockQty: variant?.stockQty });
+      unavailable.push({
+        productId,
+        sku,
+        quantity,
+        name: product?.name,
+        image: product?.images[0],
+        label: variant?.label,
+        stockQty: variant?.stockQty,
+      });
       continue;
     }
     items.push({

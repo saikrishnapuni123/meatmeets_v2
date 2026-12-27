@@ -10,6 +10,8 @@ process.env.JWT_REFRESH_SECRET = 'refresh';
 process.env.RAZORPAY_KEY_ID = 'rzp_test_unit';
 process.env.RAZORPAY_KEY_SECRET = 'unit_secret';
 process.env.TWO_FACTOR_API_KEY = '';
+process.env.TEST_PHONES = '+919000000001';
+process.env.TEST_OTP = '482913';
 
 const razorpayOrders: any[] = [];
 jest.mock('razorpay', () =>
@@ -30,6 +32,7 @@ jest.mock('../src/middleware/rateLimiter', () => {
 
 import app from '../src/app';
 import { connectDatabase } from '../src/config/database';
+import { env } from '../src/config/env';
 import { Address } from '../src/models/Address.model';
 import { Category } from '../src/models/Category.model';
 import { Coupon } from '../src/models/Coupon.model';
@@ -236,6 +239,16 @@ test('settings: closed shop, pincode, minimum and COD limits refuse an order', a
   await place('cod').expect(200);
 });
 
+test('cart: a sold-out pack is listed apart with its size, and is not charged', async () => {
+  const { api } = await shopper(2);
+  await admin.patch(`/admin/products/${productId}/inventory`, { sku: 'M-250', stockQty: 1 }).expect(200);
+  expect((await api.get('/cart').expect(200)).body.data).toMatchObject({
+    items: [],
+    unavailable: [{ sku: 'M-250', label: '250g', stockQty: 1 }],
+    total: 0,
+  });
+});
+
 test('editing a product keeps the current stock', async () => {
   const variants = [{ sku: 'M-250', label: '250g', weightGrams: 250, price: 25000, stockQty: 99 }];
   await admin.put(`/admin/products/${productId}`, { variants }).expect(200);
@@ -257,6 +270,26 @@ test('auth: OTP signs in, the refresh token rotates, a blocked user is refused',
   await refresh(next).expect(401);
   await request(app).post('/api/auth/send-otp').send(user).expect(200);
   await verify().expect(403);
+});
+
+test('auth: in production without SMS, only a tester signs in, and only with the private code', async () => {
+  const send = (phone: string) => request(app).post('/api/auth/send-otp').send({ phone });
+  const verify = (phone: string, otp: string) =>
+    request(app).post('/api/auth/verify-otp').send({ phone, otp });
+  const [tester, stranger] = ['+919000000001', '+919000000002'];
+  await send(stranger).expect(200); // a code requested in development must not work in production
+
+  env.NODE_ENV = 'production';
+  try {
+    await send(stranger).expect(503);
+    await verify(stranger, '123456').expect(400);
+    const { body } = await send(tester).expect(200);
+    expect(JSON.stringify(body)).not.toContain('482913');
+    await verify(tester, '123456').expect(400);
+    await verify(tester, '482913').expect(200);
+  } finally {
+    env.NODE_ENV = 'test';
+  }
 });
 
 test('a customer cannot unblock themselves or change phone through the profile', async () => {

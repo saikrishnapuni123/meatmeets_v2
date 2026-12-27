@@ -10,6 +10,14 @@ import { ValidationError } from '../../shared/errors/ValidationError';
 import { hashToken } from '../../shared/utils/hashToken';
 
 const MAX_OTP_ATTEMPTS = 5;
+const TEST_SESSION = 'test';
+
+/** The fixed code for a phone that gets no SMS: a listed tester, or anyone in local development without SMS. */
+function testOtpFor(phone: string) {
+  if (env.TEST_PHONES.includes(phone)) return env.TEST_OTP;
+  if (env.NODE_ENV !== 'production' && !env.TWO_FACTOR_API_KEY) return '123456';
+  return undefined;
+}
 
 async function tokens(user: any) {
   const accessToken = jwt.sign({ id: user._id.toString(), role: 'user' }, env.JWT_ACCESS_SECRET, {
@@ -31,24 +39,23 @@ export const authService = {
     if (type === 'login') {
       const user = await User.findOne({ phone });
       if (!user) {
-        throw new Error('User does not exist. Please sign up first.');
+        throw new ValidationError('User does not exist. Please sign up first.');
       }
     } else if (type === 'signup') {
       const user = await User.findOne({ phone });
       if (user) {
-        throw new Error('Phone number already registered. Please log in.');
+        throw new ValidationError('Phone number already registered. Please log in.');
       }
     }
 
-    if (process.env.NODE_ENV !== 'production' && !env.TWO_FACTOR_API_KEY) {
-      const sessionId = `mock-session-${Math.random().toString(36).substring(2, 11)}`;
-      await OTP.create({ phone, sessionId, expiresAt: new Date(Date.now() + 5 * 60 * 1000) });
-      return { expiresIn: 300, testOtp: '123456' };
+    if (testOtpFor(phone)) {
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+      await OTP.create({ phone, sessionId: TEST_SESSION, expiresAt });
+      return { expiresIn: 300 };
     }
 
-    if (!env.TWO_FACTOR_API_KEY) {
-      throw new Error('TWO_FACTOR_API_KEY is not configured');
-    }
+    if (!env.TWO_FACTOR_API_KEY)
+      throw new AppError(503, 'Sign-in is open to testers only for now', 'SMS_NOT_CONFIGURED');
 
     const templatePart = env.TWO_FACTOR_TEMPLATE ? `/${env.TWO_FACTOR_TEMPLATE}` : '';
     const cleanedPhone = phone.replace(/\D/g, '');
@@ -79,8 +86,8 @@ export const authService = {
       ));
     if (!rec || !counted?.modifiedCount) throw new ValidationError('Invalid or expired OTP');
 
-    if (rec.sessionId.startsWith('mock-')) {
-      console.log(`Accepted mock OTP: ${otp} for phone: ${phone}`);
+    if (rec.sessionId === TEST_SESSION) {
+      if (otp !== testOtpFor(phone)) throw new ValidationError('Invalid or expired OTP');
     } else {
       if (!env.TWO_FACTOR_API_KEY) {
         throw new Error('TWO_FACTOR_API_KEY is not configured');
@@ -94,7 +101,7 @@ export const authService = {
 
       const data: any = await res.json();
       if (data.Status !== 'Success' || data.Details !== 'OTP Matched') {
-        throw new Error(data.Details || 'Invalid or expired OTP');
+        throw new ValidationError(data.Details || 'Invalid or expired OTP');
       }
     }
 

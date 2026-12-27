@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { env } from '../config/env';
 import { AppError } from '../shared/errors/AppError';
 export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {
   if (err instanceof AppError)
@@ -18,6 +19,7 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
     .status(500)
     .json({
       success: false,
-      error: { code: 'INTERNAL_ERROR', message: err.message || 'Server error' },
+      error: { code: 'INTERNAL_ERROR', message:
+          (env.NODE_ENV !== 'production' && err.message) || 'Something went wrong. Please try again.' },
     });
 }
