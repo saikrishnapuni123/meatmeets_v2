@@ -105,6 +105,8 @@ test('COD: order is confirmed, stock drops, cart empties, admin delivers it as p
   const { api, place } = await shopper(2);
   const { body } = await place('cod').expect(200);
   const { order } = body.data;
+  expect(new Date(order.deliveryDate).getUTCDay()).toBe(0);
+  expect(new Date(order.deliveryDate).getTime()).toBeGreaterThan(Date.now());
   expect(order).toMatchObject({
     status: 'confirmed',
     paymentStatus: 'pending',
