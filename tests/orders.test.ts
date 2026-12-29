@@ -357,3 +357,43 @@ test('admin: settings refuse a negative or fractional amount', async () => {
   const { body } = await admin.put('/admin/settings', { deliveryFee: 3000 }).expect(200);
   expect(body.data.deliveryFee).toBe(3000);
 });
+
+test('admin: adds an item with a photo that customers can see and buy', async () => {
+  const jpeg = Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), Buffer.alloc(200_000)]);
+  const upload = (who: string, body: string) =>
+    request(app)
+      .post('/api/admin/photos')
+      .set('Authorization', `Bearer ${who}`)
+      .set('Content-Type', 'text/plain')
+      .send(body);
+  const adminToken = token(adminId, 'admin');
+  await upload(token(adminId), jpeg.toString('base64')).expect(403);
+  await upload(adminToken, 'not a photo').expect(400);
+  const { path } = (await upload(adminToken, jpeg.toString('base64')).expect(200)).body.data;
+  const photo = await request(app).get(path).expect(200).expect('Content-Type', 'image/jpeg');
+  expect(photo.body.equals(jpeg)).toBe(true);
+
+  const item = {
+    name: 'Mutton Keema',
+    images: [path],
+    variants: [{ weightGrams: 500, label: '500g', price: 65000, stockQty: 3 }],
+  };
+  const { body } = await admin.post('/admin/products', item).expect(200);
+  await admin.post('/admin/products', item).expect(409);
+  const { api } = await shopper();
+  const list = (await api.get('/products').expect(200)).body.data;
+  expect(JSON.stringify(list)).toContain('Mutton Keema');
+  const { sku } = body.data.variants[0];
+  await api.post('/cart/items', { productId: body.data._id, sku, quantity: 1 }).expect(200);
+});
+
+test('admin: a new coupon works, and stops when switched off', async () => {
+  const { body } = await admin
+    .post('/admin/coupons', { code: 'sunday10', type: 'percentage', value: 10 })
+    .expect(200);
+  const { api } = await shopper();
+  const apply = () => api.post('/cart/apply-coupon', { code: 'SUNDAY10' });
+  expect((await apply().expect(200)).body.data.discount).toBe(2000);
+  await admin.put(`/admin/coupons/${body.data._id}`, { isActive: false }).expect(200);
+  await apply().expect(400);
+});

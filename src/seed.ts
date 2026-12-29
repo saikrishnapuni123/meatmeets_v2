@@ -3,17 +3,8 @@ import { Category } from './models/Category.model';
 import { Product } from './models/Product.model';
 import { Coupon } from './models/Coupon.model';
 import { updateSettings } from './models/Settings.model';
+import { AREA_NAMES } from './shared/constants/deliveryAreas';
 
-const PINCODES = [
-  '500089', // Manikonda, Puppalaguda
-  '500075', // Narsingi, Kokapet
-  '500033', // Jubilee Hills
-  '500034', // Banjara Hills
-  '500008', // Nanakramguda
-  '500032', // Financial District, Gachibowli
-  '500085', // Kukatpally
-  '500090', // Pragathi Nagar, Nizampet, Bachupally
-];
 async function seed() {
   await connectDatabase();
   const cat = await Category.findOneAndUpdate(
@@ -102,7 +93,7 @@ async function seed() {
     { code: 'FIRST50', type: 'fixed', value: 5000, minOrderValue: 30000, isActive: true },
     { upsert: true },
   );
-  await updateSettings({ serviceablePincodes: PINCODES });
+  await updateSettings({ serviceablePincodes: Object.keys(AREA_NAMES) });
   console.log('Seed completed');
   process.exit(0);
 }

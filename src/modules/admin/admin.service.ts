@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { env } from '../../config/env';
 import { AdminUser } from '../../models/AdminUser.model';
 import { User } from '../../models/User.model';
+import { Photo } from '../../models/Photo.model';
 import { Product } from '../../models/Product.model';
 import { Category } from '../../models/Category.model';
 import { Order } from '../../models/Order.model';
@@ -15,6 +16,7 @@ import { ADMIN_NEXT_STATUS, OrderStatus } from '../../shared/constants/orderStat
 import { NotFoundError } from '../../shared/errors/NotFoundError';
 import { UnauthorizedError } from '../../shared/errors/UnauthorizedError';
 import { ValidationError } from '../../shared/errors/ValidationError';
+import { slugify } from '../../shared/utils/slug';
 /** An order as the admin app needs it. `nextStatus` is empty when there is no next step. */
 const withNextStatus = (order: any) => ({
   ...order.toObject(),
@@ -68,7 +70,29 @@ export const adminService = {
     return withNextStatus(await order.save());
   },
   products: () => Product.find().sort({ createdAt: -1 }),
-  createProduct: (b: any) => Product.create(b),
+  /** Saves a base64 JPEG or PNG and returns the address to put in a product's `images`. */
+  async addPhoto(base64: unknown) {
+    const data = Buffer.from(typeof base64 === 'string' ? base64 : '', 'base64');
+    const start = data.toString('hex', 0, 4);
+    const type = start.startsWith('ffd8ff') ? 'image/jpeg' : start === '89504e47' ? 'image/png' : '';
+    if (!type) throw new ValidationError('The photo must be a JPEG or PNG');
+    const photo = await Photo.create({ data, type });
+    return { path: `/public/photos/${photo.id}` };
+  },
+  /** Fills in the slug, the skus and the category when they are left out. */
+  async createProduct({ variants = [], ...b }: any) {
+    const slug = slugify(String(b.name ?? ''));
+    const category = b.categoryId ?? (await Category.findOne().sort({ sortOrder: 1 }));
+    return Product.create({
+      slug,
+      ...b,
+      categoryId: category,
+      variants: variants.map((v: any) => ({
+        sku: `${slug}-${v.weightGrams}`.toUpperCase(),
+        ...v,
+      })),
+    });
+  },
   /** Keeps the current stock of existing sizes. Use `setStock` to change it. */
   updateProduct: (id: string, { variants, ...b }: any) =>
     mongoose.connection.transaction(async (session) => {

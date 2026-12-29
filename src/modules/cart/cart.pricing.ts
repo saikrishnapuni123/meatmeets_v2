@@ -30,6 +30,7 @@ export async function priceCart(userId: string, cart: CartContents) {
         name: product?.name,
         image: product?.images[0],
         label: variant?.label,
+        weightGrams: variant?.weightGrams,
         stockQty: variant?.stockQty,
       });
       continue;

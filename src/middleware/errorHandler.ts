@@ -10,6 +10,10 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
     return res
       .status(400)
       .json({ success: false, error: { code: 'VALIDATION_ERROR', message: err.message } });
+  if (err.type === 'entity.too.large')
+    return res
+      .status(413)
+      .json({ success: false, error: { code: 'TOO_LARGE', message: 'That file is too large' } });
   if (err.code === 11000)
     return res
       .status(409)

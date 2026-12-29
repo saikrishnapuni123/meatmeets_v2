@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, text } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { loginLimiter } from '../../middleware/rateLimiter';
@@ -11,6 +11,8 @@ router.get('/orders', ...adminOnly, adminController.orders);
 router.patch('/orders/:id/status', ...adminOnly, adminController.orderStatus);
 router.get('/products', ...adminOnly, adminController.products);
 router.post('/products', ...adminOnly, adminController.createProduct);
+// The photo comes as base64 text. Read only after the sign-in check, as it is large.
+router.post('/photos', ...adminOnly, text({ limit: '10mb' }), adminController.addPhoto);
 router.put('/products/:id', ...adminOnly, adminController.updateProduct);
 router.delete('/products/:id', ...adminOnly, adminController.deleteProduct);
 router.patch('/products/:id/inventory', ...adminOnly, adminController.inventory);

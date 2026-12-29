@@ -42,6 +42,13 @@ export const adminController = {
       next(e);
     }
   },
+  addPhoto: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json({ success: true, data: await adminService.addPhoto(req.body) });
+    } catch (e) {
+      next(e);
+    }
+  },
   createProduct: async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.json({ success: true, data: await adminService.createProduct(req.body) });
