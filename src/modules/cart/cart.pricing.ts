@@ -1,6 +1,7 @@
 import { Product } from '../../models/Product.model';
 import { getSettings } from '../../models/Settings.model';
 import { AppError } from '../../shared/errors/AppError';
+import { nextDeliveryDate } from '../../shared/utils/deliveryDate';
 import { couponService } from '../coupons/coupon.service';
 
 interface CartContents {
@@ -68,6 +69,9 @@ export async function priceCart(userId: string, cart: CartContents) {
     couponError,
     subtotal,
     deliveryFee,
+    standardDeliveryFee: settings.deliveryFee,
+    freeDeliveryAbove: settings.freeDeliveryAbove,
+    deliveryDate: nextDeliveryDate(),
     discount,
     total: subtotal + deliveryFee - discount,
   };

@@ -2,6 +2,18 @@ import { connectDatabase } from './config/database';
 import { Category } from './models/Category.model';
 import { Product } from './models/Product.model';
 import { Coupon } from './models/Coupon.model';
+import { updateSettings } from './models/Settings.model';
+
+const PINCODES = [
+  '500089', // Manikonda, Puppalaguda
+  '500075', // Narsingi, Kokapet
+  '500033', // Jubilee Hills
+  '500034', // Banjara Hills
+  '500008', // Nanakramguda
+  '500032', // Financial District, Gachibowli
+  '500085', // Kukatpally
+  '500090', // Pragathi Nagar, Nizampet, Bachupally
+];
 async function seed() {
   await connectDatabase();
   const cat = await Category.findOneAndUpdate(
@@ -23,6 +35,7 @@ async function seed() {
       description: 'Premium bone-in mutton cuts, carefully sourced and curry-cut. The bone marrow imparts a deep, gelatinous richness and robust flavour to slow-cooked gravies, shorbas, and traditional biryanis.',
       images: ['/public/products/mutton_with_bone.png'],
       variants: [
+        { weightGrams: 250, label: '250g', price: 30000, sku: 'MCCB-250', stockQty: 100 },
         { weightGrams: 500, label: '500g', price: 60000, sku: 'MCCB-500', stockQty: 100 },
         { weightGrams: 1000, label: '1kg', price: 120000, sku: 'MCCB-1000', stockQty: 100 },
       ],
@@ -39,6 +52,7 @@ async function seed() {
       description: 'Fresh, pasture-raised boneless mutton, hand-cut into tender, bite-sized cubes. Perfectly lean and rich in flavour, making it ideal for classic mutton curries, stews, and succulent mutton tikka.',
       images: ['/public/products/boneless_mutton.png'],
       variants: [
+        { weightGrams: 250, label: '250g', price: 35000, sku: 'BM-250', stockQty: 100 },
         { weightGrams: 500, label: '500g', price: 70000, sku: 'BM-500', stockQty: 100 },
         { weightGrams: 1000, label: '1kg', price: 140000, sku: 'BM-1000', stockQty: 100 },
       ],
@@ -88,6 +102,7 @@ async function seed() {
     { code: 'FIRST50', type: 'fixed', value: 5000, minOrderValue: 30000, isActive: true },
     { upsert: true },
   );
+  await updateSettings({ serviceablePincodes: PINCODES });
   console.log('Seed completed');
   process.exit(0);
 }

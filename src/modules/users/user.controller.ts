@@ -15,6 +15,14 @@ export const userController = {
       next(e);
     }
   },
+  remove: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      await userService.remove(req.user!.id);
+      res.json({ success: true, message: 'Account deleted' });
+    } catch (e) {
+      next(e);
+    }
+  },
   fcm: async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.json({ success: true, data: await userService.fcm(req.user!.id, req.body.fcmToken) });

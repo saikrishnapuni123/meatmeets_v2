@@ -57,6 +57,7 @@ const OrderSchema = new Schema(
     status: { type: String, enum: ORDER_STATUSES, default: 'pending' },
     statusHistory: [StatusSchema],
     notes: String,
+    deliveryDate: Date,
     deliveredAt: Date,
   },
   { timestamps: true },

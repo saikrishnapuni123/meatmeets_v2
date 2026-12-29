@@ -10,6 +10,7 @@ import paymentRoutes from '../modules/payments/payment.routes';
 import couponRoutes from '../modules/coupons/coupon.routes';
 import notificationRoutes from '../modules/notifications/notification.routes';
 import adminRoutes from '../modules/admin/admin.routes';
+import { getSettings, isServiceable } from '../models/Settings.model';
 const router = Router();
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
@@ -22,4 +23,13 @@ router.use('/payments', paymentRoutes);
 router.use('/coupons', couponRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/admin', adminRoutes);
+/** Whether we deliver to a pincode. Open to everyone, so the app can ask before sign-in. */
+router.get('/delivery/:pincode', async (req, res, next) => {
+  try {
+    const serviceable = isServiceable(await getSettings(), req.params.pincode);
+    res.json({ success: true, data: { serviceable } });
+  } catch (e) {
+    next(e);
+  }
+});
 export default router;

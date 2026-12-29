@@ -12,7 +12,7 @@ export const productService = {
         { description: { $regex: q.search, $options: 'i' } },
         { tags: { $regex: q.search, $options: 'i' } },
       ];
-    const products = await Product.find(filter).skip(skip).limit(limit).sort({ createdAt: -1 });
+    const products = await Product.find(filter).skip(skip).limit(limit).sort({ createdAt: 1, _id: 1 });
     const total = await Product.countDocuments(filter);
     return { products, meta: { page, limit, total } };
   },
